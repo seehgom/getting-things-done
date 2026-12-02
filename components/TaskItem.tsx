@@ -602,16 +602,21 @@ function ActionsList({
 }) {
   const [order, setOrder] = useState<Task[]>(actions);
   const [dragId, setDragId] = useState<string | null>(null);
-  const idsKey = actions.map((a) => a.id).join(",");
+  // Includes each action's updated_at, not just its id, so an in-place
+  // field edit (e.g. reclassifying it) resyncs this local order too,
+  // instead of leaving it holding a stale action object — see the same
+  // fix in lib/useDragReorder.ts, which this duplicates for a project's
+  // own actions list.
+  const syncKey = actions.map((a) => `${a.id}:${a.updated_at}`).join(",");
 
-  // Resync local order whenever the server's set/order of actions changes
-  // (add, remove, or a reorder that finished round-tripping) — but not on
-  // every render, so an in-progress drag isn't fought mid-gesture. Adjusting
-  // state during render (React's recommended pattern for this) rather than
-  // in a useEffect avoids an extra commit showing the stale order first.
-  const [syncedKey, setSyncedKey] = useState(idsKey);
-  if (idsKey !== syncedKey) {
-    setSyncedKey(idsKey);
+  // Resync local order whenever the server's set/order/content of actions
+  // changes — but not on every render, so an in-progress drag isn't fought
+  // mid-gesture. Adjusting state during render (React's recommended pattern
+  // for this) rather than in a useEffect avoids an extra commit showing the
+  // stale order first.
+  const [syncedKey, setSyncedKey] = useState(syncKey);
+  if (syncKey !== syncedKey) {
+    setSyncedKey(syncKey);
     setOrder(actions);
   }
 
