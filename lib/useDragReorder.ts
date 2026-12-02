@@ -2,23 +2,26 @@ import { useState, type DragEvent, type TransitionStartFunction } from "react";
 
 /**
  * Shared drag-and-drop + move-up/move-to-top reordering logic. Keeps a
- * local optimistic order that resyncs whenever the server's set of items
- * changes (add/remove, or a persisted reorder round-tripping), without
- * fighting an in-progress drag — see the render-time state adjustment
- * below (React's recommended alternative to a useEffect for this).
+ * local optimistic order that resyncs whenever the server's items
+ * change, without fighting an in-progress drag — see the render-time
+ * state adjustment below (React's recommended alternative to a
+ * useEffect for this). The resync key includes each item's `updated_at`,
+ * not just its id, so an in-place field edit (category, offense/defense,
+ * ...) that doesn't add/remove/reorder anything still refreshes the
+ * locally-held `order` array instead of leaving it holding stale props.
  */
-export function useDragReorder<T extends { id: string }>(
+export function useDragReorder<T extends { id: string; updated_at: string }>(
   items: T[],
   persist: (orderedIds: string[]) => void | Promise<void>,
   startTransition: TransitionStartFunction
 ) {
   const [order, setOrder] = useState<T[]>(items);
   const [dragId, setDragId] = useState<string | null>(null);
-  const idsKey = items.map((i) => i.id).join(",");
+  const syncKey = items.map((i) => `${i.id}:${i.updated_at}`).join(",");
 
-  const [syncedKey, setSyncedKey] = useState(idsKey);
-  if (idsKey !== syncedKey) {
-    setSyncedKey(idsKey);
+  const [syncedKey, setSyncedKey] = useState(syncKey);
+  if (syncKey !== syncedKey) {
+    setSyncedKey(syncKey);
     setOrder(items);
   }
 
